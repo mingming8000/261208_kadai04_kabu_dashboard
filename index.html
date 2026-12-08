@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>株ダッシュボード</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <!-- 背景のグリッドとオーロラ（飾り） -->
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-aurora" aria-hidden="true"></div>
+
+  <!-- ヘッダー（すりガラス） -->
+  <header class="header">
+    <div class="brand">
+      <span class="brand-mark">▲▼</span>
+      <span class="brand-name">株ダッシュボード</span>
+      <span class="brand-tag">JavaScript版</span>
+    </div>
+    <input id="search" class="search" type="search" placeholder="コード・銘柄名で絞り込み">
+    <button id="openForm" class="btn btn-primary" type="button">＋ 銘柄を追加</button>
+  </header>
+
+  <main class="bento">
+    <!-- ⓪ 代表指数（日経平均・TOPIX など） -->
+    <section class="card card-indices glow">
+      <div class="card-head">
+        <h2>代表指数</h2>
+        <div id="indexPills" class="idx-add"></div>
+      </div>
+      <div id="indices" class="indices"></div>
+    </section>
+
+    <!-- ① 銘柄リスト -->
+    <section class="card card-list glow">
+      <div class="card-head">
+        <h2>ウォッチリスト</h2>
+        <span id="stockCount" class="muted"></span>
+      </div>
+      <ul id="stockList" class="stock-list"></ul>
+      <div id="emptyList" class="empty">
+        <p>まだ銘柄がありません。</p>
+        <button id="loadSample" class="btn btn-ghost" type="button">サンプルを入れてみる</button>
+      </div>
+    </section>
+
+    <!-- ② 選んだ銘柄の詳細 -->
+    <section id="detail" class="card card-detail glow">
+      <p class="empty">左のリストから銘柄を選んでください。</p>
+    </section>
+
+    <!-- ④ 最近のコメント -->
+    <section class="card card-timeline glow">
+      <div class="card-head">
+        <h2>最近のコメント</h2>
+        <span class="muted">全銘柄・新しい順</span>
+      </div>
+      <ol id="timeline" class="timeline"></ol>
+    </section>
+
+    <!-- ⑥ 33業種ヒートマップ -->
+    <section class="card card-heatmap glow">
+      <div class="card-head">
+        <h2>33業種の騰落</h2>
+        <span id="heatmapDate" class="muted"></span>
+      </div>
+      <div id="heatmap" class="heatmap"></div>
+      <p id="heatmapNote" class="note">
+        <span class="chip chip-sample">サンプル値</span>
+        <code>data/sector33.json</code> を <code>$.getJSON</code> で読み込んでいます。実際の騰落は
+        <a href="https://kabutan.jp/warning/?mode=9_1" target="_blank" rel="noopener">株探の業種別ランキング</a> で確認してください。
+      </p>
+    </section>
+
+    <!-- ⑦ PER比較グラフ -->
+    <section class="card card-chart glow">
+      <div class="card-head">
+        <h2>PER の比較</h2>
+        <span class="muted">株価 ÷ EPS</span>
+      </div>
+      <div class="chart-wrap"><canvas id="perChart"></canvas></div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    データの見方を整理するための個人用ツールです。売買の判断をすすめるものではありません。入力した値はこのブラウザの localStorage にだけ保存されます。
+  </footer>
+
+  <!-- 指数の値を入力（ダイアログ） -->
+  <dialog id="indexDialog" class="dialog">
+    <form id="indexForm" method="dialog">
+      <h2 id="indexTitle">指数を入力</h2>
+      <div class="form-grid">
+        <label>現在値<input id="iValue" type="number" step="any" required></label>
+        <label>前日比（プラス・マイナス）<input id="iChange" type="number" step="any" placeholder="-120.5"></label>
+      </div>
+      <p class="note">値は <span id="iLinks"></span> などで確認して入力します。保存した日時と値は履歴として残り、カードの線グラフになります。</p>
+      <div class="form-actions">
+        <button id="cancelIndex" class="btn btn-ghost" type="button">やめる</button>
+        <button class="btn btn-primary" type="submit">記録する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- 指数ごとのメモ（ダイアログ） -->
+  <dialog id="memoDialog" class="dialog">
+    <div class="search-head">
+      <h2 id="memoTitle">指数のメモ</h2>
+      <button id="closeMemo" class="icon-btn" type="button" aria-label="閉じる">×</button>
+    </div>
+    <form id="memoForm" class="comment-form">
+      <textarea id="memoInput" rows="3" placeholder="例：日銀会合の前で様子見。25日線を割ったら注意" required></textarea>
+      <button class="btn btn-primary" type="submit">メモする</button>
+    </form>
+    <ul id="memoList" class="comments memo-list"></ul>
+  </dialog>
+
+  <!-- 銘柄を探して追加（ダイアログ） -->
+  <dialog id="searchDialog" class="dialog dialog-wide">
+    <div class="search-head">
+      <h2>銘柄を探して追加</h2>
+      <button id="closeSearch" class="icon-btn" type="button" aria-label="閉じる">×</button>
+    </div>
+    <input id="sKeyword" class="search-input" type="search" placeholder="社名・コードで検索（例：トヨタ、7203、とよた）" autocomplete="off">
+    <div class="filters">
+      <label>市場区分<select id="sMarket"></select></label>
+      <label>33業種<select id="sSector33"></select></label>
+      <label>17業種<select id="sSector17"></select></label>
+      <label>規模（TOPIX）<select id="sScale"></select></label>
+    </div>
+    <p id="sInfo" class="muted"></p>
+    <ul id="sResults" class="results"></ul>
+    <p class="note">
+      銘柄一覧：<a href="https://www.jpx.co.jp/markets/statistics-equities/misc/01.html" target="_blank" rel="noopener">JPX 東証上場銘柄一覧</a>（<span id="sDate"></span> 時点）を <code>data/stocks_jpx.json</code> にして <code>$.getJSON</code> で読み込んでいます。
+      一覧にない銘柄は <button id="openManual" class="link-btn" type="button">手入力で追加</button>
+    </p>
+  </dialog>
+
+  <!-- 銘柄の登録フォーム（ダイアログ） -->
+  <dialog id="stockDialog" class="dialog">
+    <form id="stockForm" method="dialog">
+      <h2 id="formTitle">銘柄を追加</h2>
+      <div class="form-grid">
+        <label>銘柄コード<input id="fCode" required maxlength="5" placeholder="7203"></label>
+        <label>銘柄名<input id="fName" required placeholder="トヨタ自動車"></label>
+        <label class="span2">33業種<select id="fSector"></select></label>
+        <label>株価（円）<input id="fPrice" type="number" step="any" placeholder="3501"></label>
+        <label>EPS（1株利益・円）<input id="fEps" type="number" step="any" placeholder="357"></label>
+        <label>BPS（1株純資産・円）<input id="fBps" type="number" step="any" placeholder="3212"></label>
+        <label>信用買い残（株）<input id="fBuy" type="number" step="any" placeholder="5200000"></label>
+        <label>信用売り残（株）<input id="fSell" type="number" step="any" placeholder="1800000"></label>
+      </div>
+      <p class="note">数字は株探・四季報・Yahoo!ファイナンスなどで調べて入力します。空欄でも保存できます。</p>
+      <div class="form-actions">
+        <button id="cancelForm" class="btn btn-ghost" type="button">やめる</button>
+        <button class="btn btn-primary" type="submit">保存する</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="js/live.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
