@@ -3,6 +3,9 @@
 Next.js版（`../next-app/`）でできるようになったことを、**HTML ＋ jQuery ＋ Node.js（フレームワークなし）** に戻して作ったものです。
 画面は HTML版と同じ jQuery で書き、データは講義で習った `$.getJSON` で受け取ります。
 
+- 公開ページ：https://mingming8000.github.io/261208_kadai04_kabu_dashboard/
+- リポジトリ：https://github.com/mingming8000/261208_kadai04_kabu_dashboard
+
 ## 動かし方
 ```bash
 cd js-app
